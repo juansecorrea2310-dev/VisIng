@@ -1,0 +1,59 @@
+VisIng – Visor de Ingeniería
+=============================
+
+Qué es
+------
+App web (se instala en el celular como CaTop) donde los ingenieros ven los elementos de obra en 3D,
+con sus medidas, cotas, coordenadas, volumen de concreto y planos. Funciona sin internet después de abrirla una vez.
+
+Contenido de esta carpeta (súbela COMPLETA al repositorio)
+---------------------------------------------------------
+index.html, sw.js, manifest.webmanifest, icon-*.png   -> la app
+js/                                                    -> librerías 3D (three.js) y QR
+data/proyectos.json                                    -> lista de proyectos
+data/chivo.json                                        -> elementos del Puente El Chivo (medidas, cotas, coordenadas, estados, notas)
+data/chivo.geo.json                                    -> forma 3D de cada elemento (sacada del Revit)
+docs/chivo/                                            -> planos PDF (hojas R1 por pila/estribo + obra falsa)
+dsp/acero-dsp.html                                     -> visor del acero de las DSP (el mismo que ya tenías)
+visores/chivo/lidar-gruas/                             -> visor LiDAR de grúas (presentación)
+
+Publicarla (una sola vez)
+-------------------------
+1. En GitHub crea un repositorio nuevo llamado  VisIng  (público).
+2. "Add file" > "Upload files" y arrastra TODO el contenido de esta carpeta (con las subcarpetas).
+   GitHub deja subir hasta 100 archivos por vez: si se queja, sube primero todo menos docs/ y luego docs/.
+3. Settings > Pages > Branch: main / (root) > Save.
+4. En 1 o 2 minutos queda en:  https://juansecorrea2310-dev.github.io/VisIng/
+   Ese enlace es el que les pasas a los ingenieros. En el celular: menú del navegador > "Agregar a pantalla de inicio".
+
+Cargar y editar desde la app (solo tú)
+--------------------------------------
+1. En GitHub: Settings (de tu cuenta) > Developer settings > Personal access tokens > Fine-grained tokens > Generate new token.
+   Repository access: solo VisIng. Permissions: Contents = Read and write. Copia el token.
+2. En la app: menú ☰ > Modo editor > pega el token > Entrar.
+3. Ya puedes: crear proyectos y grupos, agregar elementos (caja o cilindro con medidas y coordenadas, o pegando desde Excel),
+   cambiar el estado (pendiente, excavación, armado, vaciado, liberado), escribir notas y subir planos PDF.
+   Cada cambio se guarda en el repositorio y se publica solo en 1 o 2 minutos.
+   El token queda guardado solo en tu navegador; los demás no pueden editar.
+
+Montar un visor 3D nuevo (los que hacemos en Claude)
+----------------------------------------------------
+1. Abre VisIng (tu enlace) y entra con Modo editor (menú ☰).
+2. Entra al proyecto (o a la pila/estribo donde va) y toca  ＋ Visor 3D.
+3. Escoge el archivo .html del visor, ponle nombre y toca Subir.
+Listo: en 1 o 2 minutos aparece en la sección "Visores 3D" para todos.
+(Si el visor pesa más de 95 MB, pídele a Claude que lo divida.)
+
+El visor LiDAR de grúas va en visores/chivo/lidar-gruas/: lo dividí en el html y sus datos (.gz)
+para que cada archivo pese menos de 25 MB y GitHub deje subirlo arrastrándolo por la web.
+
+Si cambias el programa (index.html)
+-----------------------------------
+Cambia la línea VERSION en sw.js (por ejemplo vising-1.1) para que los celulares tomen la versión nueva.
+
+Datos del Chivo
+---------------
+Geometría y volúmenes del modelo Revit "PTE CHIVO - TEORICO SIN ACERO" (14-12-2026), verificados contra los planos
+R1 LYLC-08-ES-CH2-PL-001-061 (sep. 2026). Sin dovelas ni tablero del puente principal.
+Coordenadas MAGNA-SIRGAS Origen Nacional (Norte, Este), cotas en m.s.n.m.
+Numeración de caissons confirmada con las plantas de andamios para las pilas 1, 2, 3 y 6; en las demás va el nombre del Revit (Pilote 1 a 4).
