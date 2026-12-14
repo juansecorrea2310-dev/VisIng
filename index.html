@@ -162,7 +162,7 @@ body.embed .noembed{display:none!important}
     <div id="tools">
       <button class="vb" id="tMed">📏<span class="tx"> Medir</span></button>
       <button class="vb" id="tCut">✂<span class="tx"> Corte</span></button>
-      <div id="cutBox"><div id="cutTxt">Corte a cota —</div><input type="range" id="cutR" min="0" max="1000" value="1000"></div>
+      <div id="cutBox"><select id="cutDir" style="width:100%;margin-bottom:6px;padding:6px;border-radius:7px;border:1px solid #b9c4c9"><option value="h">Horizontal (por cota)</option><option value="t">Transversal (atravesado)</option><option value="l">Longitudinal (a lo largo)</option></select><div id="cutTxt">Corte a cota —</div><input type="range" id="cutR" min="0" max="1000" value="1000"><button class="vb" id="cutFlip" style="width:100%;margin-top:6px;padding:6px">⇄ Ver el otro lado</button></div>
       <button class="vb" id="tEst">🎨<span class="tx"> Estados</span></button>
       <button class="vb" id="tGru">Grúas: no</button>
       <button class="vb" id="tCtx">Contexto: sí</button>
@@ -369,7 +369,7 @@ function updLabels(){
   const r=cv.getBoundingClientRect();
   for(const l of LABELS){
     _v.copy(l.p).project(CAM);
-    const hide = _v.z>1 || (S.cut && l.p.y > CUTPLANE.constant + 0.01 && l.cut!==false);
+    const hide = _v.z>1 || (S.cut && CUTPLANE.distanceToPoint(l.p) < -0.01 && l.cut!==false);
     if(hide){ l.el.style.display='none'; continue; }
     l.el.style.display=''; l.el.style.left=((_v.x+1)/2*r.width)+'px'; l.el.style.top=((1-_v.y)/2*r.height)+'px';
   }
@@ -447,7 +447,7 @@ cv.addEventListener('pointerup',e=>{
   RC.setFromCamera(m,CAM);
   const cands=[]; for(const k in OBJ){ const o=OBJ[k]; if(o.mode==='on'||(S.medir&&o.mode==='ghost')) cands.push(o.mesh); }
   let hits=RC.intersectObjects(cands,false);
-  if(S.cut) hits=hits.filter(h=>h.point.y<=CUTPLANE.constant+1e-3);
+  if(S.cut) hits=hits.filter(h=>CUTPLANE.distanceToPoint(h.point)>=-1e-3);
   if(!hits.length) return;
   const h=hits[0];
   if(S.medir){ medirPunto(h.point); return; }
@@ -475,15 +475,27 @@ function limpiarMedida(){ MP=[]; MEAS.clear(); LABELS=LABELS.filter(l=>{ if(l.me
 $('#tMed').onclick=()=>{ S.medir=!S.medir; $('#tMed').classList.toggle('on',S.medir); if(!S.medir) limpiarMedida(); else toast('Toca dos puntos sobre el modelo para medir'); };
 
 /* corte */
-let cutRange=[0,1];
-function setCutRange(){ const b=visibleBox(); cutRange=[b.min.y,b.max.y]; applyCut(); }
-function applyCut(){
-  if(!S.cut){ CUTPLANE.constant=1e6; $('#cutBox').style.display='none'; return; }
-  $('#cutBox').style.display='block';
-  const t=+$('#cutR').value/1000; const y=cutRange[0]+(cutRange[1]-cutRange[0])*t;
-  CUTPLANE.constant=y; $('#cutTxt').textContent='Corte horizontal a cota '+(y+S.P.origen[2]).toFixed(3);
+let cutRange={}, cutFlip=false;
+function setCutRange(){
+  const b=visibleBox(); if(b.isEmpty()) return; const c=b.getCenter(new THREE.Vector3());
+  const u=new THREE.Vector3(Math.cos(AXIS),0,-Math.sin(AXIS)), w=new THREE.Vector3(-Math.sin(AXIS),0,-Math.cos(AXIS));
+  let su=[1e9,-1e9], sw=[1e9,-1e9];
+  for(const x of [b.min.x,b.max.x]) for(const z of [b.min.z,b.max.z]){ const p=new THREE.Vector3(x,0,z).sub(c); const a=p.dot(u), d=p.dot(w); su=[Math.min(su[0],a),Math.max(su[1],a)]; sw=[Math.min(sw[0],d),Math.max(sw[1],d)]; }
+  cutRange={y:[b.min.y,b.max.y],c,u,w,su,sw}; applyCut();
 }
-$('#tCut').onclick=()=>{ S.cut=!S.cut; $('#tCut').classList.toggle('on',S.cut); if(S.cut){ $('#cutR').value=600; setCutRange(); } else applyCut(); };
+function applyCut(){
+  if(!S.cut){ CUTPLANE.normal.set(0,-1,0); CUTPLANE.constant=1e6; $('#cutBox').style.display='none'; return; }
+  $('#cutBox').style.display='block'; if(!cutRange.c) return;
+  const t=+$('#cutR').value/1000, d=$('#cutDir').value, R=cutRange; let n, p0, txt;
+  if(d==='h'){ const y=R.y[0]+(R.y[1]-R.y[0])*t; n=new THREE.Vector3(0,-1,0); p0=new THREE.Vector3(0,y,0); txt='Horizontal a cota '+(y+S.P.origen[2]).toFixed(3)+(cutFlip?' · se ve arriba':' · se ve abajo'); }
+  else if(d==='t'){ const a=R.su[0]+(R.su[1]-R.su[0])*t; n=R.u.clone().negate(); p0=R.c.clone().addScaledVector(R.u,a); txt='Transversal a '+(a>=0?'+':'')+a.toFixed(2)+' m del centro'; }
+  else { const a=R.sw[0]+(R.sw[1]-R.sw[0])*t; n=R.w.clone().negate(); p0=R.c.clone().addScaledVector(R.w,a); txt='Longitudinal a '+(a>=0?'+':'')+a.toFixed(2)+' m del eje'; }
+  if(cutFlip) n.negate();
+  CUTPLANE.setFromNormalAndCoplanarPoint(n,p0); $('#cutTxt').textContent=txt;
+}
+$('#cutDir').onchange=()=>{ $('#cutR').value=500; cutFlip=false; applyCut(); };
+$('#cutFlip').onclick=()=>{ cutFlip=!cutFlip; applyCut(); };
+$('#tCut').onclick=()=>{ S.cut=!S.cut; $('#tCut').classList.toggle('on',S.cut); if(S.cut){ $('#cutR').value=600; cutFlip=false; setCutRange(); } else applyCut(); };
 $('#cutR').oninput=applyCut;
 $('#tEst').onclick=()=>{ S.colorEstado=!S.colorEstado; $('#tEst').classList.toggle('on',S.colorEstado); recolor(); leyenda(); };
 $('#tGru').onclick=()=>{ S.gruas=!S.gruas; $('#tGru').textContent='Grúas: '+(S.gruas?'sí':'no'); render(true); };
@@ -669,7 +681,7 @@ function panelProyecto(P){
   const filas=P.grupos.map(g=>{ const t=totales(P,e=>e.grupo===g.nombre); return `<tr style="cursor:pointer" onclick="go('${rt(P.id,g.nombre)}')"><td><b>${esc(g.nombre)}</b><br><small class="muted">${esc(g.abscisa||'')}</small></td><td>${t.n}</td><td>${t.def.toFixed(3)}</td><td>${t.prov?t.prov.toFixed(3):'—'}</td></tr>`; }).join('');
   $('#panel').innerHTML=`
   <div class="ph"><div class="sup">Proyecto</div><h1>${esc(P.nombre)}</h1><div class="muted">${esc(P.descripcion||'')}</div>
-   <div class="btns" style="margin-top:8px"><button class="btn ed" onclick="edGrupo()">＋ Grupo</button><button class="btn ed" onclick="edElemento(null,'')">＋ Elemento</button><button class="btn ed" onclick="edPuntos('')">＋ Puntos</button><button class="btn ed" onclick="edSubirPDF('')">＋ Plano PDF</button><button class="btn ed" onclick="edVisor()">＋ Visor 3D</button></div></div>
+   <div class="btns" style="margin-top:8px"><button class="btn ed" onclick="edProyecto()">Editar proyecto</button><button class="btn ed" onclick="edGrupo()">＋ Grupo</button><button class="btn ed" onclick="edElemento(null,'')">＋ Elemento</button><button class="btn ed" onclick="edPuntos('')">＋ Puntos</button><button class="btn ed" onclick="edSubirPDF('')">＋ Plano PDF</button><button class="btn ed" onclick="edVisor()">＋ Visor 3D</button></div></div>
   ${S.editor&&!P.elementos.length?`<div class="sec"><div class="note">Proyecto vacío. Para empezar:<br>• <b>＋ Grupo</b>: una pila, zapata, muro, sector…<br>• <b>＋ Elemento</b>: caja o cilindro con medidas y coordenadas.<br>• <b>＋ Puntos</b>: pega desde Excel (Punto, Norte, Este, Cota) o sube el CSV de CaTop.<br>• <b>＋ Plano PDF</b> y <b>＋ Visor 3D</b>: quedan en el proyecto o en el grupo que escojas.</div></div>`:''}
   <div class="sec"><div class="grid">
     <div class="card hl"><div class="k">Concreto (definitivo)</div><div class="v">${T.def.toFixed(3)}<small>m³</small></div></div>
@@ -1013,6 +1025,24 @@ function edNuevoProyecto(){
   modal(`<h3>Nuevo proyecto</h3><div class="f"><label>Nombre</label><input id="nP" placeholder="Ej: Puente Bocaná"></div><div class="f"><label>Descripción</label><input id="nD"></div>
   <div class="f"><label>Sistema de coordenadas</label><input id="nS" value="MAGNA-SIRGAS Origen Nacional · Norte / Este en metros · cotas en m.s.n.m."></div>
   <div class="btns"><button class="btn pri" onclick="crearProyecto()">Crear</button><button class="btn" onclick="cerrarModal()">Cancelar</button></div>`);
+}
+function edProyecto(){
+  const P=S.P;
+  modal(`<h3>Editar proyecto</h3>
+  <div class="f"><label>Nombre</label><input id="pN" value="${esc(P.nombre)}"></div>
+  <div class="f"><label>Descripción</label><input id="pD" value="${esc(P.descripcion||'')}"></div>
+  <div class="f"><label>Nota (aparece debajo de los totales)</label><input id="pT" value="${esc(P.nota||'')}"></div>
+  <div class="f"><label>Sistema de coordenadas</label><input id="pS" value="${esc(P.sistema||'')}"></div>
+  <div class="btns"><button class="btn pri" onclick="guardarEdProyecto()">Guardar</button><button class="btn" onclick="cerrarModal()">Cancelar</button></div>`);
+}
+async function guardarEdProyecto(){
+  const P=S.P; const n=$('#pN').value.trim(); if(!n) return toast('El nombre no puede quedar vacío');
+  P.nombre=n; P.descripcion=$('#pD').value.trim(); P.nota=$('#pT').value.trim()||undefined; P.sistema=$('#pS').value.trim();
+  cerrarModal();
+  try{ await guardarProyecto('VisIng: edita proyecto '+n);
+    const L=S.proyectos.find(x=>x.id===P.id); if(L){ L.nombre=n; L.descripcion=P.descripcion; await ghPut('data/proyectos.json',u8b64(JSON.stringify(S.proyectos,null,1)),'VisIng: lista de proyectos'); }
+  }catch(e){}
+  render(true);
 }
 async function crearProyecto(){
   const n=$('#nP').value.trim(); if(!n) return toast('Falta el nombre'); const id=slug(n);
