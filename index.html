@@ -136,9 +136,9 @@ body.embed .noembed{display:none!important}
   #tools{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:70%;top:8px;right:8px}
   .vb{padding:7px 9px;font-size:12px}
   .tx{display:none}
-  #crumbs a:not(:last-of-type){display:none}
+  #crumbs a{display:none}
   #crumbs span{display:none}
-  #crumbs a:last-of-type::before{content:'‹ '}
+  #backBtn{padding:8px 9px}
   #views{left:8px;bottom:8px}
 }
 @media (max-width:480px){ #logo span{display:none} #q{width:96px} }
@@ -147,6 +147,7 @@ body.embed .noembed{display:none!important}
 <body>
 <header id="top">
   <div id="logo" onclick="go('#/')"><i>VI</i><span>VisIng</span></div>
+  <button class="tbtn" id="backBtn" title="Volver" style="display:none">‹ Atrás</button>
   <nav id="crumbs"></nav>
   <span id="edBadge">EDITOR</span>
   <div id="searchBox"><input id="q" placeholder="Buscar elemento…" autocomplete="off"><div id="qres"></div></div>
@@ -194,16 +195,16 @@ if (EMBED) document.body.classList.add('embed');
 
 const TIPOS = {dado:'Dado de fundación',pilote:'Pilote (caisson)',columna:'Columna',cabezal:'Cabezal / capitel',pedestal:'Pedestal',viga:'Viga cabezal',
   pantalla:'Pantalla',aleta:'Aleta',tope:'Tope sísmico',aislador:'Aislador sísmico',neopreno:'Apoyo de neopreno',apoyo:'Apoyo torre grúa',grua:'Torre grúa',
-  estribo:'Estribo',vigamet:'Viga metálica',losa:'Tablero / losa',zapata:'Zapata',muro:'Muro',otro:'Elemento'};
+  estribo:'Estribo',vigamet:'Viga metálica',losa:'Tablero / losa',puntos:'Grupo de puntos',zapata:'Zapata',muro:'Muro',otro:'Elemento'};
 const COLT = {dado:'#b6aa92',pilote:'#93a1ae',columna:'#cdc4b1',cabezal:'#dccaa3',pedestal:'#cdc4b1',viga:'#c8bca3',pantalla:'#d6cdb9',aleta:'#d1c7b1',
-  tope:'#bba98a',aislador:'#33414c',neopreno:'#33414c',apoyo:'#a39d91',grua:'#e8b923',estribo:'#c8bca3',vigamet:'#56708a',losa:'#d6cdb9',zapata:'#b6aa92',muro:'#d1c7b1',otro:'#c3c7c9'};
+  tope:'#bba98a',aislador:'#33414c',neopreno:'#33414c',apoyo:'#a39d91',grua:'#e8b923',estribo:'#c8bca3',vigamet:'#56708a',puntos:'#d6127e',losa:'#d6cdb9',zapata:'#b6aa92',muro:'#d1c7b1',otro:'#c3c7c9'};
 const ESTADOS = [['','Sin estado','#c4c8cc'],['pendiente','Pendiente','#8e99a3'],['excavacion','En excavación','#a8551b'],['armado','En armado','#f0a92e'],['vaciado','Vaciado','#1f6fb2'],['liberado','Liberado','#1e9e5a']];
 const EST = Object.fromEntries(ESTADOS.map(e=>[e[0],{n:e[1],c:e[2]}]));
 
 const $ = s=>document.querySelector(s);
 const esc = s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const f3 = v=>(typeof v==='number')?v.toFixed(3):esc(v);
-function fmtVal(v,u){ if(typeof v!=='number') return esc(v); if(u==='kg') return String(Math.round(v)); return v.toFixed(3); }
+function fmtVal(v,u){ if(typeof v!=='number') return esc(v); if(u==='kg'||u==='') return String(Math.round(v)*1===v?v:v.toFixed(3)); return v.toFixed(3); }
 function toast(t,ms){ const e=$('#toast'); e.textContent=t; e.style.display='block'; clearTimeout(e._t); e._t=setTimeout(()=>e.style.display='none',ms||2600); }
 function lsGet(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v);}catch(e){return d;} }
 function lsSet(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
@@ -256,8 +257,14 @@ function geomMesh(m){
   let g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(p,3)); g.setIndex(new THREE.BufferAttribute(t,1));
   g=g.toNonIndexed(); g.computeVertexNormals(); return g;
 }
+function geomPuntos(el){
+  const base=new THREE.IcosahedronGeometry(0.22,1).toNonIndexed(); const bp=base.attributes.position.array; const n=(el.puntos||[]).length;
+  const arr=new Float32Array(bp.length*n);
+  el.puntos.forEach((p,i)=>{ const c=L(p[2],p[1],p[3]); for(let j=0;j<bp.length;j+=3){ arr[i*bp.length+j]=bp[j]+c.x; arr[i*bp.length+j+1]=bp[j+1]+c.y; arr[i*bp.length+j+2]=bp[j+2]+c.z; } });
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(arr,3)); g.computeVertexNormals(); return g;
+}
 function geomParam(el){
-  const q=el.param;
+  const q=el.param; if(q.forma==='puntos') return geomPuntos(el);
   if(q.forma==='cilindro'){
     const Lg=q.zsup-q.zinf; const g=new THREE.CylinderGeometry(q.D/2,q.D/2,Lg,48,1);
     g.translate(0,0,0); const c=L(q.E,q.N,(q.zsup+q.zinf)/2); g.translate(c.x,c.y,c.z); return g;
@@ -291,7 +298,10 @@ function construirEscena(P){
     const mesh=new THREE.Mesh(g,makeMat(el)); mesh.userData.id=el.id;
     const grp=new THREE.Group(); grp.add(mesh);
     let edges=null;
-    if (el.tipo!=='grua'){
+    if (el.tipo==='puntos'){
+      if(el.param&&el.param.linea&&el.puntos.length>1){ const pts=el.puntos.map(p=>L(p[2],p[1],p[3])); if(el.param.cerrar) pts.push(pts[0]);
+        const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xd6127e,clippingPlanes:[CUTPLANE]})); grp.add(ln); }
+    } else if (el.tipo!=='grua'){
       edges=new THREE.LineSegments(new THREE.EdgesGeometry(g,25),new THREE.LineBasicMaterial({color:0x3a4650,transparent:true,opacity:.55,clippingPlanes:[CUTPLANE]}));
       grp.add(edges);
     }
@@ -381,6 +391,7 @@ function cotasExtremas(el){
   const m=(el.medidas||[]).find(x=>x[0]==='Largo'); if(m){ const c=o.box.getCenter(new THREE.Vector3()); addLabel(c.add(new THREE.Vector3(0,1.2,0)),'Largo '+m[1].toFixed(3)+' m','dim'); }
 }
 function anotarElemento(el){
+  if(el.tipo==='puntos'){ (el.puntos||[]).slice(0,120).forEach(p=>addLabel(L(p[2],p[1],p[3]).add(new THREE.Vector3(0,0.6,0)),esc(p[0])+' <small style="opacity:.8">▼'+f3(p[3])+'</small>','cota')); return; }
   const ob=obbOf(el);
   const q=el.param;
   const get=n=>{ const m=(el.medidas||[]).find(x=>x[0]===n); return m?m[1]:null; };
@@ -493,8 +504,11 @@ function parse(){
 }
 addEventListener('hashchange',()=>render());
 
+function subir(){ const r=S.route; if(!r.p) return; const P=S.P; const el=r.e&&P?P.elementos.find(x=>x.id===r.e):null;
+  if(el) go(rt(r.p,el.grupo)); else if(r.g) go(rt(r.p)); else go('#/'); }
+$('#backBtn').onclick=subir;
 function crumbs(){
-  const r=S.route, P=S.P; let h='';
+  const r=S.route, P=S.P; let h=''; $('#backBtn').style.display=r.p?'':'none';
   if(!r.p){ $('#crumbs').innerHTML='<b>Proyectos</b>'; return; }
   const el=r.e?P.elementos.find(x=>x.id===r.e):null; const g=r.g||(el&&el.grupo);
   h+=`<a class="mid" href="#/">Proyectos</a><span class="mid">›</span>`;
@@ -654,14 +668,16 @@ function panelProyecto(P){
   const T=totales(P);
   const filas=P.grupos.map(g=>{ const t=totales(P,e=>e.grupo===g.nombre); return `<tr style="cursor:pointer" onclick="go('${rt(P.id,g.nombre)}')"><td><b>${esc(g.nombre)}</b><br><small class="muted">${esc(g.abscisa||'')}</small></td><td>${t.n}</td><td>${t.def.toFixed(3)}</td><td>${t.prov?t.prov.toFixed(3):'—'}</td></tr>`; }).join('');
   $('#panel').innerHTML=`
-  <div class="ph"><div class="sup">Proyecto</div><h1>${esc(P.nombre)}</h1><div class="muted">${esc(P.descripcion||'')}</div></div>
+  <div class="ph"><div class="sup">Proyecto</div><h1>${esc(P.nombre)}</h1><div class="muted">${esc(P.descripcion||'')}</div>
+   <div class="btns" style="margin-top:8px"><button class="btn ed" onclick="edGrupo()">＋ Grupo</button><button class="btn ed" onclick="edElemento(null,'')">＋ Elemento</button><button class="btn ed" onclick="edPuntos('')">＋ Puntos</button><button class="btn ed" onclick="edSubirPDF('')">＋ Plano PDF</button><button class="btn ed" onclick="edVisor()">＋ Visor 3D</button></div></div>
+  ${S.editor&&!P.elementos.length?`<div class="sec"><div class="note">Proyecto vacío. Para empezar:<br>• <b>＋ Grupo</b>: una pila, zapata, muro, sector…<br>• <b>＋ Elemento</b>: caja o cilindro con medidas y coordenadas.<br>• <b>＋ Puntos</b>: pega desde Excel (Punto, Norte, Este, Cota) o sube el CSV de CaTop.<br>• <b>＋ Plano PDF</b> y <b>＋ Visor 3D</b>: quedan en el proyecto o en el grupo que escojas.</div></div>`:''}
   <div class="sec"><div class="grid">
     <div class="card hl"><div class="k">Concreto (definitivo)</div><div class="v">${T.def.toFixed(3)}<small>m³</small></div></div>
     <div class="card"><div class="k">Concreto provisional</div><div class="v">${T.prov.toFixed(3)}<small>m³</small></div></div>
     <div class="card"><div class="k">Elementos</div><div class="v">${T.n}</div></div>
-  </div><p class="muted" style="margin:8px 0 0">Sin dovelas ni tablero del puente principal. Provisional = apoyos de torre grúa.</p></div>
-  <div class="sec"><h2>Visores 3D <span class="btns"><button class="btn ed" onclick="edVisor()">＋ Visor 3D</button></span></h2>${visoresHTML(P,null)}</div>
-  <div class="sec"><h2>Grupos <span class="btns"><button class="btn ed" onclick="edGrupo()">＋ Grupo</button></span></h2>
+  </div>${P.nota?`<p class="muted" style="margin:8px 0 0">${esc(P.nota)}</p>`:''}</div>
+  <div class="sec"><h2>Visores 3D</h2>${visoresHTML(P,null)}</div>
+  <div class="sec"><h2>Grupos</h2>
     <table><thead><tr><th>Grupo</th><th>Elem.</th><th>Concreto m³</th><th>Prov. m³</th></tr></thead><tbody>${filas}</tbody></table></div>
   <div class="sec"><h2>Planos generales</h2>${docsHTML(P.docs)}</div>
   <div class="sec"><h2>Datos</h2><p class="muted" style="margin:0 0 6px">${esc(P.sistema||'')}</p><p class="muted" style="margin:0">${esc(P.fuente||'')}${P.actualizado?' · Actualizado '+esc(P.actualizado):''}</p></div>
@@ -676,7 +692,7 @@ function panelGrupo(P,gname){
   $('#panel').innerHTML=`
   <div class="ph"><div class="sup">${esc(P.nombre)}${g.abscisa?' · '+esc(g.abscisa):''}</div><h1>${esc(gname)}</h1>${g.descripcion?`<div class="muted">${esc(g.descripcion)}</div>`:''}
    <div class="btns" style="margin-top:8px">${g.dsp?`<a class="btn blue" href="${EMBED?DSP_ONLINE:'dsp/acero-dsp.html#pila'+g.dsp}" target="_blank" rel="noopener">Acero de la DSP – Pila ${g.dsp}</a>`:''}
-   <button class="btn ed" onclick="edElemento(null,'${esc(gname)}')">＋ Elemento</button><button class="btn ed" onclick="edSubirPDF('${esc(gname)}')">＋ Plano PDF</button><button class="btn ed" onclick="edVisor('${esc(gname)}')">＋ Visor 3D</button><button class="btn ed" onclick="edGrupo('${esc(gname)}')">Editar grupo</button></div></div>
+   <button class="btn ed" onclick="edElemento(null,'${esc(gname)}')">＋ Elemento</button><button class="btn ed" onclick="edPuntos('${esc(gname)}')">＋ Puntos</button><button class="btn ed" onclick="edSubirPDF('${esc(gname)}')">＋ Plano PDF</button><button class="btn ed" onclick="edVisor('${esc(gname)}')">＋ Visor 3D</button><button class="btn ed" onclick="edGrupo('${esc(gname)}')">Editar grupo</button></div></div>
   <div class="sec"><div class="grid">
     <div class="card hl"><div class="k">Concreto</div><div class="v">${T.def.toFixed(3)}<small>m³</small></div></div>
     ${T.prov?`<div class="card"><div class="k">Provisional</div><div class="v">${T.prov.toFixed(3)}<small>m³</small></div></div>`:''}
@@ -702,7 +718,7 @@ function panelElemento(P,e){
   ${cot?`<div class="sec"><h2>Cotas (m.s.n.m.)</h2><div class="grid">${cot}</div></div>`:''}
   ${pts?`<div class="sec"><h2>Coordenadas <span class="btns"><button class="btn" onclick="copiarPts('${e.id}')">Copiar</button><button class="btn" onclick="csvEl('${e.id}')">CSV</button></span></h2>
     <table><thead><tr><th>Punto</th><th>Norte</th><th>Este</th><th>Cota</th></tr></thead><tbody>${pts}</tbody></table>
-    <p class="muted" style="margin:6px 0 0">${esc(P.sistema||'')}. Las esquinas son las de la cara superior.</p></div>`:''}
+    <p class="muted" style="margin:6px 0 0">${esc(P.sistema||'')}.${e.tipo==='puntos'?'':' Las esquinas son las de la cara superior.'}</p></div>`:''}
   ${e.notas?`<div class="sec"><h2>Notas</h2><div class="note">${esc(e.notas)}</div></div>`:''}
   <div class="sec"><h2>Planos relacionados</h2>${docsHTML(f.length?f:all)}${f.length&&all.length>f.length?`<details style="margin-top:6px"><summary class="muted">Ver todos los planos de ${esc(e.grupo)} (${all.length})</summary>${docsHTML(all)}</details>`:''}</div>
   ${g.dsp?`<div class="sec"><a class="btn blue" href="${EMBED?DSP_ONLINE:'dsp/acero-dsp.html#pila'+g.dsp}" target="_blank" rel="noopener">Ver acero de la DSP – Pila ${g.dsp}</a></div>`:''}
@@ -837,10 +853,11 @@ async function guardarProyecto(msg){
 /* editar / crear elemento */
 function edElemento(id,grupo){
   const P=S.P; const e=id?P.elementos.find(x=>x.id===id):null;
-  const isNew=!e; grupo=e?e.grupo:grupo;
+  const isNew=!e; grupo=e?e.grupo:grupo; const dl=`<datalist id="gList">${P.grupos.map(g=>`<option value="${esc(g.nombre)}">`).join('')}</datalist>`;
   const meds=(e?e.medidas:[]).map(m=>mrow(m[0],m[1],m[2])).join('');
   const cots=(e?e.cotas:[]).map(m=>mrow(m[0],m[1],'')).join('');
-  modal(`<h3>${isNew?'Nuevo elemento en '+esc(grupo):'Editar '+esc(e.nombre)}</h3>
+  modal(`<h3>${isNew?'Nuevo elemento':'Editar '+esc(e.nombre)}</h3>
+  ${isNew?`<div class="f"><label>Grupo (escoge uno o escribe uno nuevo)</label><input id="eG" list="gList" value="${esc(grupo||'')}" placeholder="Ej: Pila 8">${dl}</div>`:''}
   <div class="f2"><div class="f"><label>Nombre</label><input id="eN" value="${esc(e?e.nombre:'')}" placeholder="Ej: Zapata Z-3"></div>
   <div class="f"><label>Tipo</label><select id="eT">${Object.entries(TIPOS).map(([k,v])=>`<option value="${k}" ${(e?e.tipo:'dado')===k?'selected':''}>${v}</option>`).join('')}</select></div></div>
   <div class="f2"><div class="f"><label>Estado</label><select id="eE">${ESTADOS.map(s=>`<option value="${s[0]}" ${(e&&e.estado||'')===s[0]?'selected':''}>${s[1]}</option>`).join('')}</select></div>
@@ -859,6 +876,58 @@ function edElemento(id,grupo){
   <div class="btns"><button class="btn pri" onclick="guardarEl(${e?`'${e.id}'`:'null'},'${esc(grupo)}')">Guardar</button><button class="btn" onclick="cerrarModal()">Cancelar</button>
   ${e?`<button class="btn" style="margin-left:auto;color:#b42318" onclick="borrarEl('${e.id}')">Eliminar</button>`:''}</div>`);
 }
+function asegurarGrupo(P,g){ if(!P.grupos.some(x=>x.nombre===g)) P.grupos.push({nombre:g,abscisa:'',docs:[]}); }
+/* ---- grupos de puntos ---- */
+function edPuntos(grupo){
+  if(!edOn()) return abrirEditor();
+  const P=S.P;
+  modal(`<h3>Agregar puntos</h3>
+  <p class="muted">Pega desde Excel o sube el archivo (CSV o TXT de CaTop o de la estación). Una fila por punto.</p>
+  <div class="f2"><div class="f"><label>Nombre del grupo de puntos</label><input id="qN" placeholder="Ej: Zapata Z-3 ejes"></div>
+  <div class="f"><label>Grupo</label><input id="qG" list="gList2" value="${esc(grupo||'')}" placeholder="Ej: Pila 8"><datalist id="gList2">${P.grupos.map(g=>`<option value="${esc(g.nombre)}">`).join('')}</datalist></div></div>
+  <div class="f"><label>Orden de las columnas</label><select id="qO"><option value="pnec">Punto, Norte, Este, Cota</option><option value="penc">Punto, Este, Norte, Cota</option><option value="nec">Norte, Este, Cota (sin nombre)</option><option value="enc">Este, Norte, Cota (sin nombre)</option></select></div>
+  <div class="f"><label>Pegar aquí</label><textarea id="qT" rows="7" placeholder="P1	2246461.028	4720802.140	1967.970&#10;P2	2246464.391	4720808.440	1967.970"></textarea></div>
+  <div class="f"><label>…o subir archivo</label><input id="qF" type="file" accept=".csv,.txt,text/csv,text/plain" onchange="leerPuntosArchivo()"></div>
+  <div class="f2"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="qL"> Unir con línea</label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="qC"> Cerrar el contorno</label></div>
+  <p class="muted" id="qMsg"></p>
+  <div class="btns"><button class="btn" onclick="previaPuntos()">Revisar</button><button class="btn pri" onclick="guardarPuntos()">Guardar</button><button class="btn" onclick="cerrarModal()">Cancelar</button></div>`);
+}
+function leerPuntosArchivo(){ const f=$('#qF').files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ $('#qT').value=r.result; if(!$('#qN').value) $('#qN').value=f.name.replace(/\.[^.]+$/,''); previaPuntos(); }; r.readAsText(f); }
+function parsePuntos(txt,orden){
+  const out=[]; let k=0;
+  for(let ln of txt.split(/\r?\n/)){
+    ln=ln.trim(); if(!ln) continue;
+    let p; if(ln.includes('\t')) p=ln.split('\t'); else if(ln.includes(';')) p=ln.split(';'); else if((ln.match(/,/g)||[]).length>=2) p=ln.split(','); else p=ln.split(/\s+/);
+    p=p.map(x=>x.trim()).filter(x=>x!=='');
+    const num=x=>{ const v=parseFloat(String(x).replace(',','.')); return isNaN(v)?null:v; };
+    const named=orden.startsWith('p'); const o=named?orden.slice(1):orden;
+    const vals=(named?p.slice(1,4):p.slice(0,3)).map(num); if(vals.length<3||vals.some(v=>v==null)) continue;
+    k++; const nm=named?p[0]:'P'+k;
+    const N=o==='nec'?vals[0]:vals[1], E=o==='nec'?vals[1]:vals[0];
+    out.push([nm,N,E,vals[2]]);
+  }
+  return out;
+}
+function previaPuntos(){
+  const pts=parsePuntos($('#qT').value,$('#qO').value);
+  if(!pts.length){ $('#qMsg').textContent='No reconocí puntos. Revisa el orden de las columnas.'; return pts; }
+  const a=pts[0]; let w=''; if(a[1]>a[2]) w=' ⚠ El Norte salió mayor que el Este: revisa el orden de columnas.';
+  $('#qMsg').textContent=`${pts.length} puntos. Primero: ${a[0]} · N ${a[1].toFixed(3)} · E ${a[2].toFixed(3)} · ▼${a[3].toFixed(3)}.${w}`; return pts;
+}
+async function guardarPuntos(){
+  const P=S.P; const pts=previaPuntos(); if(!pts.length) return;
+  const nombre=$('#qN').value.trim()||'Puntos'; const grupo=$('#qG').value.trim(); if(!grupo) return toast('Escribe el grupo (ej: Pila 8)');
+  asegurarGrupo(P,grupo);
+  if(!P.elementos.length || !P.origen || (P.origen[0]===0&&P.origen[1]===0)) P.origen=[Math.round(pts[0][2]),Math.round(pts[0][1]),Math.floor(Math.min(...pts.map(p=>p[3])))];
+  const zs=pts.map(p=>p[3]); const linea=$('#qL').checked, cerrar=$('#qC').checked;
+  let per=0; if(linea){ for(let i=1;i<pts.length;i++) per+=Math.hypot(pts[i][1]-pts[i-1][1],pts[i][2]-pts[i-1][2]); if(cerrar&&pts.length>2) per+=Math.hypot(pts[0][1]-pts.at(-1)[1],pts[0][2]-pts.at(-1)[2]); }
+  const e={id:slug(grupo+'-'+nombre),grupo,nombre,tipo:'puntos',estado:'',notas:'',param:{forma:'puntos',linea,cerrar},puntos:pts,
+    medidas:[['Puntos',pts.length,'']].concat(linea?[['Longitud de la línea',+per.toFixed(3),'m']]:[]),cotas:[['Cota máxima',Math.max(...zs)],['Cota mínima',Math.min(...zs)]]};
+  if(P.elementos.some(x=>x.id===e.id)) e.id+='-'+Date.now().toString(36);
+  P.elementos.push(e); cerrarModal(); S._dirty=true;
+  try{ await guardarProyecto('VisIng: puntos '+grupo+' - '+nombre); }catch(err){}
+  go(rt(P.id,null,e.id));
+}
 function mrow(a,b,c){ return `<div class="mrow"><input value="${esc(a)}" placeholder="Dato"><input value="${esc(b)}" placeholder="Valor" inputmode="decimal"><input value="${esc(c)}" placeholder="Unid."><button onclick="this.parentNode.remove()">✕</button></div>`; }
 function formaUI(){ const c=$('#pF').value==='cilindro'; $('#dimCaja').style.display=c?'none':''; $('#dimCil').style.display=c?'':'none'; }
 function pegarExcel(){
@@ -870,7 +939,7 @@ function pegarExcel(){
 function rowsOf(sel){ return [...document.querySelectorAll(sel+' .mrow')].map(r=>{ const i=r.querySelectorAll('input'); const v=i[1].value.trim().replace(',','.'); return [i[0].value.trim(), (v!==''&&!isNaN(+v))?+v:i[1].value.trim(), i[2].value.trim()]; }).filter(r=>r[0]); }
 function slug(s){ return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''); }
 async function guardarEl(id,grupo){
-  const P=S.P; const num=x=>{ const v=parseFloat(String($(x).value).replace(',','.')); return isNaN(v)?null:v; };
+  const P=S.P; if(!id){ grupo=($('#eG')&&$('#eG').value.trim())||grupo; if(!grupo) return toast('Escribe el grupo (ej: Pila 8)'); asegurarGrupo(P,grupo); } const num=x=>{ const v=parseFloat(String($(x).value).replace(',','.')); return isNaN(v)?null:v; };
   let e=id?P.elementos.find(x=>x.id===id):null;
   const nombre=$('#eN').value.trim(); if(!nombre) return toast('Ponle nombre al elemento');
   if(!e){
@@ -925,7 +994,7 @@ async function guardarGrupo(nombre){
   cerrarModal(); try{ await guardarProyecto('VisIng: grupo '+g.nombre); }catch(e){} go(rt(P.id,g.nombre));
 }
 function edSubirPDF(grupo){
-  modal(`<h3>Subir plano a ${esc(grupo)}</h3>
+  modal(`<h3>Subir plano ${grupo?'a '+esc(grupo):'general del proyecto'}</h3>
   <div class="f"><label>Archivo PDF</label><input id="fP" type="file" accept="application/pdf"></div>
   <div class="f"><label>Nombre que verán los ingenieros</label><input id="fN" placeholder="Ej: Geometría pila (R2)"></div>
   <div class="btns"><button class="btn pri" onclick="subirPDF('${esc(grupo)}')">Subir</button><button class="btn" onclick="cerrarModal()">Cancelar</button></div>`);
@@ -933,10 +1002,10 @@ function edSubirPDF(grupo){
 async function subirPDF(grupo){
   const f=$('#fP').files[0]; if(!f) return toast('Escoge un PDF'); if(f.size>45e6) return toast('El PDF pasa de 45 MB: divídelo');
   const nombre=$('#fN').value.trim()||f.name.replace(/\.pdf$/i,'');
-  const P=S.P; const fn=(grupo+' - '+nombre).replace(/[^\w áéíóúñÁÉÍÓÚÑ().-]+/g,'')+'.pdf'; const path=`docs/${P.id}/${fn}`;
+  const P=S.P; const fn=((grupo||'General')+' - '+nombre).replace(/[^\w áéíóúñÁÉÍÓÚÑ().-]+/g,'')+'.pdf'; const path=`docs/${P.id}/${fn}`;
   const b64=await new Promise(res=>{ const r=new FileReader(); r.onload=()=>res(r.result.split(',')[1]); r.readAsDataURL(f); });
   cerrarModal(); toast('Subiendo PDF…',20000);
-  try{ await ghPut(path,b64,'VisIng: plano '+fn); const g=P.grupos.find(x=>x.nombre===grupo); g.docs=g.docs||[]; g.docs.unshift({nombre,url:path}); await guardarProyecto('VisIng: agrega plano a '+grupo); render(true); }
+  try{ await ghPut(path,b64,'VisIng: plano '+fn); const g=grupo?P.grupos.find(x=>x.nombre===grupo):P; g.docs=g.docs||[]; g.docs.unshift({nombre,url:path}); await guardarProyecto('VisIng: agrega plano a '+(grupo||P.nombre)); render(true); }
   catch(e){ toast('No se subió: '+e.message,6000); }
 }
 function edNuevoProyecto(){

@@ -1,5 +1,5 @@
 // VisIng – funciona sin internet. Cambia VERSION cada vez que subas una versión nueva del programa.
-const VERSION = 'vising-1.0';
+const VERSION = 'vising-1.1';
 const BASE = ['./','./index.html','./js/three.min.js','./js/orbit.js','./js/qr.js','./manifest.webmanifest','./icon-192.png','./icon-512.png','./icon-maskable.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(BASE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => /^vising-\d/.test(k) && k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
