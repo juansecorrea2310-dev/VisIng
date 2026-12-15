@@ -102,6 +102,17 @@ th{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em
 .home{max-width:900px;margin:0 auto;padding:22px 18px}
 .pcard{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:12px;cursor:pointer;display:flex;gap:14px;align-items:center}
 .pcard:hover{border-color:var(--blue)}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.vcard{position:relative;display:flex;flex-direction:column;gap:6px;background:var(--ink);color:#fff;border-radius:12px;padding:12px;text-decoration:none;min-height:118px;box-shadow:0 3px 10px rgba(0,0,0,.12)}
+.vcard:hover{background:#1d3a4a}
+.vcard .vi{width:38px;height:38px;border-radius:9px;background:var(--sea);display:grid;place-items:center}
+.vcard .vn{font-weight:700;font-size:15px;line-height:1.2}
+.vcard .vd{font-size:12px;color:#b9cdd5;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.vcard .vg{font-size:11px;color:#f03ca0;font-weight:700}
+.vcard .vx{position:absolute;top:8px;right:8px;background:rgba(255,255,255,.15);border:0;color:#fff;border-radius:7px;padding:3px 7px}
+#vBtn{position:absolute;left:10px;top:10px;display:none;background:var(--ink);color:#fff;border:0;border-radius:10px;padding:9px 13px;font-weight:700;font-size:14px;box-shadow:0 3px 10px rgba(0,0,0,.25);z-index:3}
+#vBtn b{color:#f03ca0}
+@media (max-width:860px){ .vgrid{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:72%;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px} .vcard{scroll-snap-align:start} }
 .pcard .ic{width:54px;height:54px;border-radius:12px;background:var(--sea);display:grid;place-items:center;font-weight:900;font-size:18px}
 .pcard h3{margin:0 0 4px;font-size:18px}
 .pcard p{margin:0;color:var(--mut);font-size:14px}
@@ -158,6 +169,7 @@ body.embed .noembed{display:none!important}
     <canvas id="cv"></canvas>
     <div id="labels"></div>
     <div id="loading">Cargando…</div>
+    <button id="vBtn" onclick="listaVisores()"></button>
     <div id="hint">Arrastra para girar · dos dedos o rueda para acercar · toca un elemento para abrirlo</div>
     <div id="tools">
       <button class="vb" id="tMed">📏<span class="tx"> Medir</span></button>
@@ -563,7 +575,7 @@ async function render(keepCam){
   if(el) anotarElemento(el);
   else if(g) etiquetasGrupo(P,g);
   else etiquetasProyecto(P);
-  crumbs();
+  crumbs(); botonVisores(P);
   if(el) panelElemento(P,el); else if(g) panelGrupo(P,g); else panelProyecto(P);
   const sameScope = keepCam===true;
   if(!sameScope) fit(el? 'iso' : g ? (S.view==='top'?'top':'iso') : 'proj');
@@ -626,8 +638,17 @@ function docsHTML(list,filtro){
 function visoresHTML(P,g){
   const l=(P.visores||[]).filter(v=>g==null?true:v.grupo===g);
   if(!l.length) return '<p class="muted">Todavía no hay visores.</p>';
-  return l.map((v,i)=>`<div class="doc" style="justify-content:space-between"><a href="${docURL(v.url)}" target="_blank" rel="noopener" style="display:flex;gap:9px;align-items:center;text-decoration:none;color:var(--ink);flex:1"><b style="background:var(--blue)">3D</b><span><b style="background:none;color:var(--ink);display:inline;font-size:13px;min-width:0;height:auto">${esc(v.nombre)}</b>${v.grupo&&g==null?' <small class="muted">· '+esc(v.grupo)+'</small>':''}${v.descripcion?'<br><small class="muted">'+esc(v.descripcion)+'</small>':''}</span></a><button class="btn ed" onclick="borrarVisor(${(P.visores||[]).indexOf(v)})">✕</button></div>`).join('');
+  return '<div class="vgrid">'+l.map(v=>vcard(P,v,g==null)).join('')+'</div>';
 }
+const CUBO='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#13242e" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2 21 7v10l-9 5-9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg>';
+function vcard(P,v,conGrupo){
+  return `<a class="vcard" href="${docURL(v.url)}" target="_blank" rel="noopener"><div class="vi">${CUBO}</div><div class="vn">${esc(v.nombre)}</div>${v.descripcion?`<div class="vd">${esc(v.descripcion)}</div>`:''}${conGrupo&&v.grupo?`<div class="vg">${esc(v.grupo)}</div>`:''}<span style="margin-top:auto;font-size:12px;font-weight:700;color:var(--sea)">Abrir visor ›</span>${S.editor?`<button class="vx" onclick="event.preventDefault();event.stopPropagation();borrarVisor(${(P.visores||[]).indexOf(v)})">✕</button>`:''}</a>`;
+}
+function listaVisores(){
+  const P=S.P; if(!P) return; const g=S.route.g||(S.route.e&&(P.elementos.find(x=>x.id===S.route.e)||{}).grupo);
+  modal(`<h3>Visores 3D · ${esc(P.nombre)}</h3>${visoresHTML(P,null)}<div class="btns" style="margin-top:12px"><button class="btn ed" onclick="cerrarModal();edVisor('${esc(g||'')}')">＋ Subir visor</button><button class="btn pri" onclick="cerrarModal()">Cerrar</button></div>`);
+}
+function botonVisores(P){ const n=(P&&P.visores||[]).length; const b=$('#vBtn'); if(!b) return; b.style.display=n?'block':'none'; b.innerHTML=`🧊 Visores 3D <b>${n}</b>`; $('#hint').style.top=n?'58px':''; }
 function edVisor(grupo){
   if(!edOn()) return abrirEditor();
   modal(`<h3>Subir visor 3D${grupo?' a '+esc(grupo):''}</h3>
@@ -669,9 +690,12 @@ function renderHome(){
     <p class="muted" style="margin:0 0 18px">Elementos de obra en 3D con sus medidas, cotas, coordenadas, volúmenes y planos. Toca un proyecto para abrirlo.</p>
     ${S.proyectos.map(p=>`<div class="pcard" onclick="go('${rt(p.id)}')"><div class="ic">${esc((p.nombre.match(/\b\w/g)||['P']).slice(0,2).join('').toUpperCase())}</div><div><h3>${esc(p.nombre)}</h3><p>${esc(p.descripcion||'')}</p></div></div>`).join('')}
     <div class="btns" style="margin-top:14px"><button class="btn ed" onclick="edNuevoProyecto()">＋ Nuevo proyecto</button></div>
+    <div id="homeVis"></div>
     <p class="muted" style="margin-top:26px">${tot} proyecto${tot===1?'':'s'} · funciona sin internet después de abrirlo una vez.</p>
   </div>`;
   $('#panel').style.borderLeft='0';
+  (async()=>{ let h=''; for(const p of S.proyectos){ const P=await cargarProyecto(p.id).catch(()=>null); $('#loading').style.display='none'; if(P&&(P.visores||[]).length) h+=`<h3 style="margin:22px 0 10px">Visores 3D · ${esc(P.nombre)}</h3>`+visoresHTML(P,null); }
+    const d=$('#homeVis'); if(d&&!S.route.p) d.innerHTML=h; })();
 }
 function restoreLayout(){ $('#main').style.gridTemplateColumns=''; $('#main').style.gridTemplateRows=''; $('#panel').style.borderLeft=''; }
 
@@ -683,12 +707,12 @@ function panelProyecto(P){
   <div class="ph"><div class="sup">Proyecto</div><h1>${esc(P.nombre)}</h1><div class="muted">${esc(P.descripcion||'')}</div>
    <div class="btns" style="margin-top:8px"><button class="btn ed" onclick="edProyecto()">Editar proyecto</button><button class="btn ed" onclick="edGrupo()">＋ Grupo</button><button class="btn ed" onclick="edElemento(null,'')">＋ Elemento</button><button class="btn ed" onclick="edPuntos('')">＋ Puntos</button><button class="btn ed" onclick="edSubirPDF('')">＋ Plano PDF</button><button class="btn ed" onclick="edVisor()">＋ Visor 3D</button></div></div>
   ${S.editor&&!P.elementos.length?`<div class="sec"><div class="note">Proyecto vacío. Para empezar:<br>• <b>＋ Grupo</b>: una pila, zapata, muro, sector…<br>• <b>＋ Elemento</b>: caja o cilindro con medidas y coordenadas.<br>• <b>＋ Puntos</b>: pega desde Excel (Punto, Norte, Este, Cota) o sube el CSV de CaTop.<br>• <b>＋ Plano PDF</b> y <b>＋ Visor 3D</b>: quedan en el proyecto o en el grupo que escojas.</div></div>`:''}
+  ${(P.visores||[]).length?`<div class="sec"><h2>Visores 3D</h2>${visoresHTML(P,null)}</div>`:''}
   <div class="sec"><div class="grid">
     <div class="card hl"><div class="k">Concreto (definitivo)</div><div class="v">${T.def.toFixed(3)}<small>m³</small></div></div>
     <div class="card"><div class="k">Concreto provisional</div><div class="v">${T.prov.toFixed(3)}<small>m³</small></div></div>
     <div class="card"><div class="k">Elementos</div><div class="v">${T.n}</div></div>
   </div>${P.nota?`<p class="muted" style="margin:8px 0 0">${esc(P.nota)}</p>`:''}</div>
-  <div class="sec"><h2>Visores 3D</h2>${visoresHTML(P,null)}</div>
   <div class="sec"><h2>Grupos</h2>
     <table><thead><tr><th>Grupo</th><th>Elem.</th><th>Concreto m³</th><th>Prov. m³</th></tr></thead><tbody>${filas}</tbody></table></div>
   <div class="sec"><h2>Planos generales</h2>${docsHTML(P.docs)}</div>
@@ -705,12 +729,12 @@ function panelGrupo(P,gname){
   <div class="ph"><div class="sup">${esc(P.nombre)}${g.abscisa?' · '+esc(g.abscisa):''}</div><h1>${esc(gname)}</h1>${g.descripcion?`<div class="muted">${esc(g.descripcion)}</div>`:''}
    <div class="btns" style="margin-top:8px">${g.dsp?`<a class="btn blue" href="${EMBED?DSP_ONLINE:'dsp/acero-dsp.html#pila'+g.dsp}" target="_blank" rel="noopener">Acero de la DSP – Pila ${g.dsp}</a>`:''}
    <button class="btn ed" onclick="edElemento(null,'${esc(gname)}')">＋ Elemento</button><button class="btn ed" onclick="edPuntos('${esc(gname)}')">＋ Puntos</button><button class="btn ed" onclick="edSubirPDF('${esc(gname)}')">＋ Plano PDF</button><button class="btn ed" onclick="edVisor('${esc(gname)}')">＋ Visor 3D</button><button class="btn ed" onclick="edGrupo('${esc(gname)}')">Editar grupo</button></div></div>
+  ${(P.visores||[]).some(v=>v.grupo===gname)?`<div class="sec"><h2>Visores 3D</h2>${visoresHTML(P,gname)}</div>`:''}
   <div class="sec"><div class="grid">
     <div class="card hl"><div class="k">Concreto</div><div class="v">${T.def.toFixed(3)}<small>m³</small></div></div>
     ${T.prov?`<div class="card"><div class="k">Provisional</div><div class="v">${T.prov.toFixed(3)}<small>m³</small></div></div>`:''}
     <div class="card"><div class="k">Elementos</div><div class="v">${T.n}</div></div>
   </div></div>
-  ${(P.visores||[]).some(v=>v.grupo===gname)?`<div class="sec"><h2>Visores 3D</h2>${visoresHTML(P,gname)}</div>`:''}
   <div class="sec"><h2>Elementos</h2><div class="list">${lista||'<p class="muted">Todavía no hay elementos.</p>'}</div></div>
   <div class="sec"><h2>Planos <span class="btns noembed"><button class="btn" onclick="guardarOffline('${esc(gname)}')">Guardar sin internet</button></span></h2>${docsHTML(g.docs)}</div>
   <div class="sec noembed"><div class="btns"><button class="btn" onclick="exportarHTML('${esc(gname)}')">⬇ Descargar ${esc(gname)} (.html)</button><button class="btn" onclick="mostrarQR()">QR</button><button class="btn" onclick="csvGrupo('${esc(gname)}')">Coordenadas (CSV)</button></div></div>`;
