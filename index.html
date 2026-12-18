@@ -757,7 +757,7 @@ function panelElemento(P,e){
     <p class="muted" style="margin:6px 0 0">${esc(P.sistema||'')}.${e.tipo==='puntos'?'':' Las esquinas son las de la cara superior.'}</p></div>`:''}
   ${e.notas?`<div class="sec"><h2>Notas</h2><div class="note">${esc(e.notas)}</div></div>`:''}
   <div class="sec"><h2>Planos relacionados</h2>${docsHTML(f.length?f:all)}${f.length&&all.length>f.length?`<details style="margin-top:6px"><summary class="muted">Ver todos los planos de ${esc(e.grupo)} (${all.length})</summary>${docsHTML(all)}</details>`:''}</div>
-  ${g.dsp?`<div class="sec"><a class="btn blue" href="${EMBED?DSP_ONLINE:'dsp/acero-dsp.html#pila'+g.dsp}" target="_blank" rel="noopener">Ver acero de la DSP – Pila ${g.dsp}</a></div>`:''}
+  ${g.dsp?`<div class="sec"><a class="btn blue" href="${EMBED?DSP_ONLINE:'dsp/acero-dsp.html#pila'+g.dsp}" target="_blank" rel="noopener">Ver acero de la DSP – Pila ${g.dsp} (aún planos R1)</a></div>`:''}
   <div class="sec noembed"><div class="btns"><button class="btn" onclick="exportarHTML(null,'${e.id}')">⬇ Descargar este elemento (.html)</button><button class="btn" onclick="mostrarQR()">QR para pegar en obra</button></div></div>
   <div class="sec"><p class="muted" style="margin:0">${esc(P.fuente||'')}</p></div>`;
 }
