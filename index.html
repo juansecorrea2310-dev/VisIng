@@ -681,6 +681,20 @@ function docsPara(P,e){
   const f=all.filter(d=>kw.some(k=>d.nombre.toLowerCase().includes(k)));
   return {f,all};
 }
+const VERSION_APP = '1.7 · 19-dic-2026';
+async function buscarActualizacion(){
+  const m=$('#actMsg'); m.textContent='Buscando…';
+  try{
+    const t=await (await fetch('index.html?v='+Date.now(),{cache:'no-store'})).text();
+    const v=(t.match(new RegExp("const VERSION_APP = '(\\d[^']*)'"))||[])[1];
+    if(!v){ m.textContent='No se pudo leer la versión en internet. Revisa la señal.'; return; }
+    if(v===VERSION_APP){ m.textContent='Ya tienes la última versión ('+v+').'; return; }
+    m.textContent='Actualizando a la '+v+'…';
+    const ks=await caches.keys(); await Promise.all(ks.filter(k=>/^vising-\d/.test(k)).map(k=>caches.delete(k)));
+    if(navigator.serviceWorker){ const r=await navigator.serviceWorker.getRegistration(); if(r) await r.update().catch(()=>{}); }
+    setTimeout(()=>location.reload(),600);
+  }catch(e){ m.textContent='Sin internet: no se puede buscar la actualización ahora.'; }
+}
 function renderHome(){
   S.P=null; crumbs(); $('#stage').style.display='none';
   $('#main').style.gridTemplateColumns='1fr'; $('#main').style.gridTemplateRows='1fr';
@@ -692,6 +706,11 @@ function renderHome(){
     <div class="btns" style="margin-top:14px"><button class="btn ed" onclick="edNuevoProyecto()">＋ Nuevo proyecto</button></div>
     <div id="homeVis"></div>
     <p class="muted" style="margin-top:26px">${tot} proyecto${tot===1?'':'s'} · funciona sin internet después de abrirlo una vez.</p>
+    <div class="noembed" style="margin-top:14px;padding:12px 14px;border:1px solid #d8dde3;border-radius:12px">
+      <div><b>Versión ${esc(VERSION_APP)}</b></div>
+      <div class="btns" style="margin-top:8px"><button class="btn" onclick="buscarActualizacion()">Buscar actualización</button></div>
+      <div id="actMsg" class="muted" style="margin-top:6px"></div>
+    </div>
   </div>`;
   $('#panel').style.borderLeft='0';
   (async()=>{ let h=''; for(const p of S.proyectos){ const P=await cargarProyecto(p.id).catch(()=>null); $('#loading').style.display='none'; if(P&&(P.visores||[]).length) h+=`<h3 style="margin:22px 0 10px">Visores 3D · ${esc(P.nombre)}</h3>`+visoresHTML(P,null); }
