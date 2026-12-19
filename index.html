@@ -800,8 +800,8 @@ async function guardarOffline(g){
   let ok=0; toast('Guardando '+G.docs.length+' planos…',8000);
   const urls=G.docs.map(d=>docURL(d.url)); if(G.dsp) urls.push('dsp/acero-dsp.html');
   for(const v of (S.P.visores||[])) if(v.grupo===g) urls.push(docURL(v.url));
-  const c=await caches.open('visingdocs');
-  for(const u of urls){ try{ const r=await fetch(u); if(r.ok){ await c.put(u,r); ok++; } }catch(e){} }
+  const c=await caches.open('visingdocs'), cv=await caches.open('visingvisores');
+  for(const u of urls){ try{ const r=await fetch(u); if(r.ok){ await (u.includes('visores/')?cv:c).put(u,r); ok++; } }catch(e){} }
   toast(`Listo: ${ok} de ${urls.length} archivos quedan disponibles sin internet.`,4000);
 }
 
