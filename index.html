@@ -606,7 +606,7 @@ function etiquetasGrupo(P,g){
     if(['aislador','neopreno'].includes(e.tipo)) continue;
     const b=o.box; const c=b.getCenter(new THREE.Vector3());
     let p, txt=esc(e.nombre);
-    if(e.tipo==='pilote'){ p=new THREE.Vector3(c.x,b.min.y-1.2,c.z); const m=e.nombre.match(/Caisson (\d+)/); txt=(m?'C'+m[1]:esc(e.nombre))+' <small>▼'+(b.min.y+P.origen[2]).toFixed(2)+'</small>'; }
+    if(e.tipo==='pilote'){ p=new THREE.Vector3(c.x,b.min.y-1.2,c.z); const m=e.nombre.match(/\bP(\d+)\b/)||e.nombre.match(/Caisson (\d+)/); txt=(m?'P'+m[1]:esc(e.nombre))+' <small>▼'+(b.min.y+P.origen[2]).toFixed(2)+'</small>'; }
     else if(e.tipo==='grua'){ p=new THREE.Vector3(c.x,b.max.y,c.z); }
     else if(e.tipo==='columna'){ p=new THREE.Vector3(c.x,c.y,c.z); }
     else p=new THREE.Vector3(c.x,b.max.y+0.4,c.z);
@@ -681,7 +681,7 @@ function docsPara(P,e){
   const f=all.filter(d=>kw.some(k=>d.nombre.toLowerCase().includes(k)));
   return {f,all};
 }
-const VERSION_APP = '1.7 · 19-dic-2026';
+const VERSION_APP = '1.8 · 19-dic-2026';
 async function buscarActualizacion(){
   const m=$('#actMsg'); m.textContent='Buscando…';
   try{
@@ -796,15 +796,27 @@ function mostrarQR(){
 }
 
 /* buscar */
-$('#q').addEventListener('input',()=>{
-  const t=$('#q').value.trim().toLowerCase(); const box=$('#qres');
-  if(!t||!S.P){ box.style.display='none'; return; }
-  const n=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
-  const tt=n(t).split(/\s+/);
-  const res=S.P.elementos.filter(e=>{ const s=n(e.grupo+' '+e.nombre+' '+(TIPOS[e.tipo]||'')); return tt.every(x=>s.includes(x)); }).slice(0,30);
-  box.innerHTML=res.map(e=>`<div onclick="go('${rt(S.P.id,null,e.id)}');$('#qres').style.display='none';$('#q').value=''">${esc(e.nombre)}<br><small>${esc(e.grupo)} · ${medPrincipal(e)}</small></div>`).join('')||'<div><small>Sin resultados</small></div>';
+// buscar: en el proyecto abierto o, desde el inicio, en todos. Entiende «p13», «pilote 13», «c13», «caisson 13», «pila 3 dado»…
+async function buscarElementos(){
+  const t=$('#q').value.trim(); const box=$('#qres');
+  if(!t){ box.style.display='none'; return; }
+  const n=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  let q=n(t).replace(/\b(pilote|caisson|caison|pil)\s*(\d+)/g,'p$2').replace(/\bc(\d+)\b/g,'p$1');
+  const tt=q.split(/\s+/).filter(Boolean);
+  const proys=S.P?[S.P]:(await Promise.all(S.proyectos.map(p=>cargarProyecto(p.id).catch(()=>null)))).filter(Boolean);
+  const res=[];
+  for(const P of proys) for(const e of P.elementos){
+    const nombre=n(e.nombre), s=n(e.grupo+' '+e.nombre+' '+(TIPOS[e.tipo]||''));
+    const palabras=s.split(/[^a-z0-9]+/);
+    if(!tt.every(x=>/^p\d+$/.test(x)?palabras.includes(x):s.includes(x))) continue;
+    const exacto=tt.some(x=>palabras.includes(x))?0:1;
+    res.push({P,e,exacto});
+  }
+  res.sort((a,b)=>a.exacto-b.exacto);
+  box.innerHTML=res.slice(0,30).map(({P,e})=>`<div onclick="go('${rt(P.id,null,e.id)}');$('#qres').style.display='none';$('#q').value=''">${esc(e.nombre)}<br><small>${S.P?'':esc(P.nombre)+' · '}${esc(e.grupo)} · ${medPrincipal(e)}</small></div>`).join('')||'<div><small>Sin resultados. Prueba con «P13», «pila 3», «dado», «columna»…</small></div>';
   box.style.display='block';
-});
+}
+$('#q').addEventListener('input',buscarElementos);
 $('#q').addEventListener('blur',()=>setTimeout(()=>$('#qres').style.display='none',200));
 
 /* modal */
