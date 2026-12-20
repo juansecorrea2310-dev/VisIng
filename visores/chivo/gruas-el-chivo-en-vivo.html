@@ -1574,7 +1574,7 @@ function update(){
    else h+=`<div class=small>Grúa más cercana: P${cs[0].g.k} a ${cs[0].d.toFixed(0)} m del mástil (radio ${cs[0].g.R.toFixed(1)} m)</div>`;}}
  else h+=`<div class=small>${$('bGps').classList.contains('on')?'Buscando señal GPS…':'Toca <b>GPS</b> para verte en el visor'}</div>`;
  // destino
- if(TGT){const [E,Nn]=toEN(TGT.x,TGT.z);h+=`<hr><div class=row><b>🎯 ${TGT.name||'Destino'}</b></div><div class=small>E ${fmt(E)} · N ${fmt(Nn)} · cota ≈ ${fmt(TGT.y+YP,1)}</div>`;
+ if(TGT){const [E,Nn]=toEN(TGT.x,TGT.z);h+=`<hr><div class=row style="display:flex;align-items:center"><b>🎯 ${TGT.name||'Destino'}</b><button id=tX style="margin-left:auto;padding:4px 10px;font-size:13px">✕ Quitar</button></div><div class=small>E ${fmt(E)} · N ${fmt(Nn)} · cota ≈ ${fmt(TGT.y+YP,1)}</div>`;
   if(ME&&!ME.far){const dx=TGT.x-ME.x,dz=TGT.z-ME.z;const d=Math.hypot(dx,dz);const az=(Math.atan2(dx,-dz)*180/Math.PI+360)%360;
    const dE=E-ME.E,dN=Nn-ME.N;
    h+=`<div class=big><span id=arrow style="transform:rotate(${(heading!==null?az-heading:az)}deg)">⬆</span> ${d<1000?d.toFixed(1)+' m':fmt(d/1000,2)+' km'}</div>`;
@@ -1586,7 +1586,7 @@ function update(){
    else link.geometry.setFromPoints(lp);link.computeLineDistances();link.visible=true;}
   else if(link)link.visible=false;}
  else if(link)link.visible=false;
- $('card').innerHTML=h;}
+ $('card').innerHTML=h;const bx=$('tX');if(bx)bx.onclick=clearTarget;}
 
 // ---------- GPS ----------
 function onPos(p){const c=p.coords;const [E,Nn]=PJ(c.longitude,c.latitude);setMe(E,Nn,c.accuracy,false);
