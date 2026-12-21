@@ -1,5 +1,5 @@
 // VisIng – funciona sin internet. Cambia VERSION cada vez que subas una versión nueva del programa.
-const VERSION = 'vising-1.12';
+const VERSION = 'vising-1.13';
 const BASE = ['./','./index.html','./js/three.min.js','./js/orbit.js','./js/qr.js','./manifest.webmanifest','./icon-192.png','./icon-512.png','./icon-maskable.png'];
 
 // Además del programa, deja guardados los datos de todos los proyectos (no detiene la instalación si algo falla)

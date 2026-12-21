@@ -50,20 +50,20 @@
   #views { position:absolute; right:12px; bottom:12px; display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; max-width:60%; }
   #load { position:absolute; inset:0; display:grid; place-items:center; font-size:14px; color:var(--mut); }
   #tot { font-size:11px; color:var(--mut); }
-  #bAjus, #bLista { display:none; }
+  #bAjus, #bArriba { display:none; }
   @media (max-width:820px) {
-    #app { grid-template-columns:1fr; grid-template-rows:48vh 1fr; }
-    #side { order:2; border-right:none; border-top:1px solid var(--line); }
-    #stage { order:1; } #hint { display:none; }
-    #app { height:100dvh; grid-template-rows:42dvh 1fr; }
-    #side { overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
+    html,body { height:auto; }
+    #app { display:flex; flex-direction:column; height:auto; }
+    #stage { order:1; height:58dvh; flex:none; } #hint { display:none; }
+    #side { order:2; border-right:none; border-top:1px solid var(--line); overflow:visible; }
     #list { flex:none; overflow:visible; padding-bottom:24px; }
     header { padding:8px 12px 6px; } header p { display:none; } header h1 { font-size:14px; }
     .seg { margin-top:6px; } .seg button { padding:8px 2px; white-space:nowrap; font-size:11.5px; }
-    #bAjus, #bLista { display:inline-block; }
-    #app.lista { grid-template-rows:24dvh 1fr; }
+    #bAjus, #bArriba { display:inline-block; }
     .ctrls.cerr .opt { display:none; }
     .ctrls { padding:8px 12px; }
+    #bArriba { position:fixed; right:12px; bottom:14px; z-index:5; box-shadow:0 4px 14px rgba(20,30,50,.2); background:#fff; display:none; }
+    #bArriba.ver { display:inline-block; }
   }
 </style>
 </head>
@@ -77,7 +77,7 @@
       <div class="seg" id="segC"></div>
     </header>
     <div class="ctrls cerr" id="ctrls">
-      <div class="row"><button id="bAll" class="pri">Mostrar todos</button><button id="bNone">Ocultar todos</button><button id="bClr">Quitar selección</button><button id="bAjus">Ajustes ▾</button><button id="bLista">Agrandar lista</button></div>
+      <div class="row"><button id="bAll" class="pri">Mostrar todos</button><button id="bNone">Ocultar todos</button><button id="bClr">Quitar selección</button><button id="bAjus">Ajustes ▾</button></div>
       <label class="opt">Armado por pasos <input id="sStep" type="range" min="0" max="3" step="1" value="3"></label>
       <div id="step" class="opt"></div>
       <label class="opt">Separar capas <input id="sSep" type="range" min="0" max="100" value="0"></label>
@@ -95,6 +95,7 @@
     <div id="info"><button class="x" id="infoX">×</button><div id="infoBody"></div></div>
   </main>
 </div>
+<button id="bArriba">▲ Ver 3D</button>
 <script>/**
  * @license
  * Copyright 2010-2022 Three.js Authors
@@ -1315,11 +1316,12 @@ TR.forEach(function(t){
       '<button class="only">Solo</button>';
     list.appendChild(row); g.row=row;
     row.querySelector('input').addEventListener('change',function(e){ g.on=e.target.checked; refresh(); });
-    row.querySelector('.only').addEventListener('click',function(){ groups.forEach(function(h){ h.on=(h===g); }); fT='Todos'; fC='Todas'; stepK=3; sStep.value=3; refresh(); select(g); });
-    row.querySelector('.nm').addEventListener('click',function(){ select(g); });
+    row.querySelector('.only').addEventListener('click',function(){ groups.forEach(function(h){ h.on=(h===g); }); fT='Todos'; fC='Todas'; stepK=3; sStep.value=3; refresh(); select(g); arriba(); });
+    row.querySelector('.nm').addEventListener('click',function(){ select(g); arriba(); });
   });
 });
 var t2;
+function arriba(){ if(innerWidth<=820) scrollTo({top:0,behavior:'smooth'}); }
 var PASOS=['Solo el concreto.','Paso 1: parrilla inferior (barras sobre prelosas y zonas vaciadas in situ).','Paso 2: se agrega la parrilla superior.','Paso 3: se agrega el refuerzo de continuidad sobre los apoyos (acero completo).'];
 var sStep=document.getElementById('sStep'), stepTxt=document.getElementById('step');
 sStep.addEventListener('input',function(){ stepK=parseInt(sStep.value); refresh(); });
@@ -1356,7 +1358,7 @@ function select(g){
   info.style.display='block';
   document.getElementById('iOnly').onclick=function(){ groups.forEach(function(h){h.on=(h===g);}); refresh(); select(g); };
   document.getElementById('iAll').onclick=function(){ groups.forEach(function(h){h.on=true;}); refresh(); select(null); };
-  g.row.scrollIntoView({block:'nearest',behavior:'smooth'}); dirty=true;
+  if(innerWidth>820) g.row.scrollIntoView({block:'nearest',behavior:'smooth'}); dirty=true;
 }
 document.getElementById('infoX').onclick=function(){ select(null); };
 var ray=new THREE.Raycaster(), ptr=new THREE.Vector2(), down=null;
@@ -1386,7 +1388,7 @@ var vEl=document.getElementById('views');
 [['iso','Isométrica'],['top','Planta'],['side','Lateral'],['bot','Desde abajo']].forEach(function(v){ var b=document.createElement('button'); b.textContent=v[1]; b.onclick=function(){ view(v[0]); }; vEl.appendChild(b); });
 function resize(){ var st=document.getElementById('stage'); renderer.setSize(st.clientWidth,st.clientHeight,false); camera.aspect=st.clientWidth/st.clientHeight; camera.updateProjectionMatrix(); dirty=true; }
 window.addEventListener('resize',resize);
-document.getElementById('bLista').onclick=function(){ var a=document.getElementById('app'); a.classList.toggle('lista'); this.textContent=a.classList.contains('lista')?'Agrandar 3D':'Agrandar lista'; resize(); };
+(function(){ var b=document.getElementById('bArriba'); b.onclick=function(){ scrollTo({top:0,behavior:'smooth'}); }; addEventListener('scroll',function(){ b.classList.toggle('ver', scrollY>innerHeight*0.4); },{passive:true}); })();
 var dirty=true;
 controls.addEventListener('change',function(){dirty=true;});
 document.getElementById('load').style.display='none';
