@@ -681,10 +681,14 @@ function docsPara(P,e){
   const f=all.filter(d=>kw.some(k=>d.nombre.toLowerCase().includes(k)));
   return {f,all};
 }
-const VERSION_APP = '1.10 · 21-dic-2026';
+const VERSION_APP = '1.11 · 21-dic-2026';
 async function buscarActualizacion(){
   const m=$('#actMsg'); m.textContent='Buscando…';
   try{
+    // primero se renueva el programa de fondo (sw.js); si había uno viejo, se espera a que entre el nuevo
+    const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();
+    if(reg){ await reg.update().catch(()=>{}); const w=reg.installing||reg.waiting;
+      if(w) await new Promise(ok=>{ if(w.state==='activated') return ok(); w.addEventListener('statechange',()=>{ if(w.state==='activated'||w.state==='redundant') ok(); }); setTimeout(ok,8000); }); }
     const t=await (await fetch('index.html?v='+Date.now(),{cache:'no-store'})).text();
     const v=(t.match(new RegExp("const VERSION_APP = '(\\d[^']*)'"))||[])[1];
     if(!v){ m.textContent='No se pudo leer la versión en internet. Revisa la señal.'; return; }

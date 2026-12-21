@@ -1,5 +1,5 @@
 // VisIng – funciona sin internet. Cambia VERSION cada vez que subas una versión nueva del programa.
-const VERSION = 'vising-1.10';
+const VERSION = 'vising-1.11';
 const BASE = ['./','./index.html','./js/three.min.js','./js/orbit.js','./js/qr.js','./manifest.webmanifest','./icon-192.png','./icon-512.png','./icon-maskable.png'];
 
 // Además del programa, deja guardados los datos de todos los proyectos (no detiene la instalación si algo falla)
@@ -31,6 +31,8 @@ self.addEventListener('fetch', e => {
   const r = e.request; if (r.method !== 'GET') return;
   const u = new URL(r.url); if (u.origin !== location.origin) return;
   const p = u.pathname;
+  // búsqueda de actualización (?v=...): siempre a internet, nunca lo guardado
+  if (u.searchParams.has('v')) { e.respondWith(fetch(r.url, { cache: 'no-store' })); return; }
   // visores: la versión nueva si hay internet; sin internet (o señal mala), la guardada
   if (p.includes('/visores/')) {
     e.respondWith(red(r, 6000).then(res => { if (res.ok) { const cp = res.clone(); caches.open('visingvisores').then(c => c.put(r, cp)); } return res; })
